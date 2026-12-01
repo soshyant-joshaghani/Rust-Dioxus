@@ -3,3 +3,9 @@
 *.bat text eol=crlf
 backend/scripts/** text eol=lf
 __ctrl__/remote/** text eol=lf
+
+# dx rewrites this on every build. It stays tracked because `asset!()` in frontend/src/app.rs needs
+# it at compile time (a plain `cargo check` fails without it), but its churn is not worth reading:
+# `-diff` shows "Binary files differ" instead of the whole file, `linguist-generated` collapses it in
+# pull requests and keeps it out of the language bar.
+frontend/assets/tailwind.css -diff linguist-generated
