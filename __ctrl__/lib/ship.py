@@ -195,7 +195,7 @@ cd "{remote_dir}"
 echo "==> docker load"
 gunzip -c {shlex.quote(remote_tar)} | docker load
 {cleanup}echo "==> images now on the VM"
-docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}} {{{{.ID}}}} {{{{.Size}}}}' | grep '^mazyar-shop-' || true
+docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}} {{{{.ID}}}} {{{{.Size}}}}' | grep "^{KIT_NAME}-" || true
 """
 
 

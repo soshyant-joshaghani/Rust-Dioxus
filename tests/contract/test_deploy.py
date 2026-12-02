@@ -97,6 +97,10 @@ def test_the_remote_paths_survive_the_shell():
     script = ship.load_script("/home/ubuntu/projects/demo/.ctrl-jobs/x.tar.gz", "/home/ubuntu/projects/demo", False)
     assert "$HOME" not in script, "a path with $HOME in it would be quoted and never expand"
     assert "docker load" in script and "rm -f" in script
+    # The confirmation after the load must list *this* kit's images. It greps, and the pattern was
+    # hard-coded to one kit when the file was made kit-agnostic: every other kit then reported an
+    # empty list after a load that had in fact worked.
+    assert f'"^{KIT}-"' in script, f"the load script should list {KIT}'s own images: {script}"
     assert "rm -f" not in ship.load_script("/tmp/x.tar.gz", "/tmp", True), "--keep-tar leaves the tar"
 
 
