@@ -29,3 +29,42 @@ __ctrl__/rust-dioxus-ctrl.sh frontend publish ios --api https://api.example.com/
 Artifacts land in `frontend/dist/<platform>`. `BACKEND_CORS_ORIGINS` only matters for the web client; native clients call the API from Rust, not from a browser origin.
 
 Signing: Android release signing goes in `Dioxus.toml` `[bundle.android]` (jks file, key alias, passwords). Windows code signing uses `[bundle.windows]` (`certificate_thumbprint`). macOS and iOS use `--codesign` with your Apple team. Installers need the matching host: Windows packages build on Windows, macOS and iOS on a Mac, Linux packages on Linux. Android builds on any of them.
+
+## ship (build here, run there)
+
+`update` builds on the VM. `ship` is the other way round: it builds the images **on your machine**,
+carries them over, and lets the VM only run them.
+
+```bat
+__ctrl__\rust-dioxus-ctrl.bat ship
+```
+
+    build here  ->  docker save | gzip  ->  sftp  ->  docker load  ->  start-prod.sh (stage `up`)
+
+Reach for it when the VM is the weak link — few cores, little RAM, or a network that cannot reach
+crates.io (the shop VM this was built for has one core, 3 GB and no route to the registry, where the
+same release build takes about 24 minutes on a desktop). Nothing compiles on the VM, so neither
+limit applies.
+
+| Flag | When |
+|------|------|
+| *(none)* | Build, save, upload, load, start. |
+| `--no-build` | Ship the images already built here. |
+| `--no-save` | Reuse the tar already written. |
+| `--no-start` | Load the images on the VM and stop there. |
+| `--keep-tar` | Leave the tar on the VM after loading. |
+
+Two things it gets right that are easy to get wrong by hand:
+
+- **It builds with the VM's `.env`** (`__ctrl__/safe/<server>-env.env`), because a client bakes its API
+  base URL into the bundle at build time. Build with the checkout's dev `.env` and you ship a frontend
+  that calls the wrong API. A package-registry mirror set for the VM is deliberately *not* carried
+  over: that is the VM's workaround, and your machine usually needs the opposite.
+- **It skips an upload already done.** A tar of the same size on the VM is not sent again, so retrying
+  after a failed load costs seconds instead of the whole transfer.
+
+The images it ships are whatever the compose files tag `rust-dioxus-<service>:prod`, so nothing here needs a
+list of its own. The final step is the `up` stage of `start-prod.sh` (`RUST_DIOXUS_STAGE`), which pulls the
+third-party images and brings the stack up with `--pull never` for ours — exactly what a loaded image
+needs. It runs detached under the same lock as `update`.
+

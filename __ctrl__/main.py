@@ -213,6 +213,49 @@ def cmd_update(args: argparse.Namespace) -> int:
     return _dispatch(targets, worker, parallel=False)
 
 
+
+def cmd_ship(args: argparse.Namespace) -> int:
+    """Build the production images here and carry them to the VM (see `lib/ship.py`)."""
+    from pathlib import Path as _Path
+
+    from lib.config import ROOT
+    from lib.ops import ship_images
+    from lib.ship import TAR_NAME, ShipError, build_images, compose_files, discover, local_env_file, save_images
+
+    project_root = _Path(ROOT).parent
+    targets = resolve_targets(args.target)
+    if len(targets) != 1:
+        echo("ship works on one server at a time: name it")
+        return 2
+
+    server = targets[0]
+    try:
+        env_file = local_env_file(server)
+        files = compose_files(project_root, server)
+        images, services = discover(project_root, files)
+        if not args.no_build:
+            build_images(project_root, env_file, files, services)
+        tar = _Path(args.tar) if args.tar else _Path(ROOT) / ".ctrl-jobs" / TAR_NAME
+        if args.no_save and tar.is_file():
+            echo(f"[ship] reusing {tar.name} ({tar.stat().st_size / 1024 / 1024:.0f} MB)")
+        else:
+            save_images(tar, images)
+    except ShipError as exc:
+        echo(f"ship: {exc}")
+        return 1
+
+    def worker(client, srv):
+        return ship_images(
+            client,
+            srv,
+            tar,
+            keep_tar=bool(args.keep_tar),
+            start=not args.no_start,
+            timeout=int(args.timeout),
+        )
+
+    return _dispatch(targets, worker, parallel=False)
+
 def cmd_reset(args: argparse.Namespace) -> int:
     targets = resolve_targets(args.target)
     full = bool(getattr(args, "full", False))
@@ -371,6 +414,28 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "clone":
             sp.add_argument("--no-pull", action="store_true")
         sp.set_defaults(func=fn)
+
+    sp = sub.add_parser(
+        "ship",
+        help="Build the production images HERE, copy them to the VM and start them (no VM build)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            "Build this kit's `:prod` images on this machine, save them to one gzipped tar, upload it,\n"
+            "`docker load` it on the VM and bring the stack up.\n"
+            "\n"
+            "Use it instead of `update` whenever the VM is small or cannot reach crates.io. The build\n"
+            "here reads the VM's own .env from __ctrl__/safe/, because a client bakes its API URL into\n"
+            "the bundle at build time.\n"
+        ),
+    )
+    _add_target(sp)
+    sp.add_argument("--no-build", action="store_true", help="ship the images already built here")
+    sp.add_argument("--no-save", action="store_true", help="reuse the existing tar if there is one")
+    sp.add_argument("--no-start", action="store_true", help="load the images but do not touch the stack")
+    sp.add_argument("--keep-tar", action="store_true", help="leave the tar on the VM after loading")
+    sp.add_argument("--tar", default=None, help="path of the local tar (default: __ctrl__/.ctrl-jobs/)")
+    sp.add_argument("--timeout", type=int, default=3600, help="seconds to follow the remote start")
+    sp.set_defaults(func=cmd_ship)
 
     sp = sub.add_parser("reset", help="Destructive reset (see --help)")
     _add_target(sp)

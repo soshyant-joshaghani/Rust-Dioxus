@@ -237,18 +237,21 @@ def with_retries(
         "ping_ok": False,
     }
 
+    # ICMP is a hint; SSH is the dependency. Some data centres drop pings for a while, and calling a VM
+    # that is sitting there serving "offline" is worse than one wasted attempt. A missing reply now costs
+    # only the retries -- SSH is still tried, once.
     if not skip_ping:
         echo(f"\n[{server['id']}] ping {host}...")
         result["ping_ok"] = ping_host(host)
-        if not result["ping_ok"]:
-            result["status"] = "offline"
-            result["error"] = "host offline / ping failed"
-            log(f"[{server['id']}] offline")
-            return result
-        echo(f"[{server['id']}] online")
+        echo(
+            f"[{server['id']}] online"
+            if result["ping_ok"]
+            else f"[{server['id']}] no ping reply (ICMP may be blocked); trying SSH anyway"
+        )
 
+    attempts = MAX_RETRIES if (skip_ping or result["ping_ok"]) else 1
     last_error = ""
-    for attempt in range(MAX_RETRIES):
+    for attempt in range(attempts):
         result["attempts"] = attempt + 1
         client: paramiko.SSHClient | None = None
         try:
@@ -269,13 +272,14 @@ def with_retries(
             last_error = str(exc)
             result["error"] = last_error
             log(f"[{server['id']}] error: {exc}")
-            if attempt < MAX_RETRIES - 1:
+            if attempt < attempts - 1:
                 time.sleep(wait_exponential(attempt))
         finally:
             if client is not None:
                 client.close()
 
-    result["status"] = "failed"
+    # Neither ping nor SSH answered: the host really is unreachable, and "offline" is the word for it.
+    result["status"] = "failed" if (result["ping_ok"] or skip_ping) else "offline"
     result["error"] = last_error or "unknown error"
     return result
 
