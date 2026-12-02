@@ -235,7 +235,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
 
     server = targets[0]
     try:
-        env_file = local_env_file(server)
+        env_file = local_env_file(server, getattr(args, "env_file", None))
         files = compose_files(project_root, server)
         images, services = discover(project_root, files)
         if not args.no_build:
@@ -248,6 +248,12 @@ def cmd_ship(args: argparse.Namespace) -> int:
     except ShipError as exc:
         echo(f"ship: {exc}")
         return 1
+
+    if args.build_only:
+        # Everything that does not need a VM is done. Useful before a kit has one at all, and as a
+        # way to prove the build and the image discovery on their own.
+        echo(f"[ship] --build-only: {tar}")
+        return 0
 
     def worker(client, srv):
         return ship_images(
@@ -448,6 +454,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_target(sp)
     sp.add_argument("--no-build", action="store_true", help="ship the images already built here")
+    sp.add_argument("--build-only", action="store_true", help="build and save here, do not touch a VM")
+    sp.add_argument("--env-file", default=None, help="build with this env instead of the server's (needs --build-only)")
     sp.add_argument("--no-save", action="store_true", help="reuse the existing tar if there is one")
     sp.add_argument("--no-start", action="store_true", help="load the images but do not touch the stack")
     sp.add_argument("--keep-tar", action="store_true", help="leave the tar on the VM after loading")

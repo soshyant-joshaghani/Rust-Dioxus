@@ -100,6 +100,41 @@ def test_the_remote_paths_survive_the_shell():
     assert "rm -f" not in ship.load_script("/tmp/x.tar.gz", "/tmp", True), "--keep-tar leaves the tar"
 
 
+def test_the_example_env_names_every_variable_compose_demands():
+    """A variable compose requires must at least appear in the example env.
+
+    Not that it must have a value: `ACME_EMAIL` is deliberately shipped empty, because the example
+    cannot carry a real address and `${ACME_EMAIL:?...}` is what stops a deploy going out without one.
+    The failure this catches is a required variable the example never mentions, so the first person to
+    copy it gets `required variable X is missing a value` from compose and no idea what X should be.
+    That was real: xerxes asked for TOKEN_PRIVATE_KEY and TOKEN_PUBLIC_KEY and its example named
+    neither.
+    """
+    examples = sorted((CTRL / "safe").glob("*env.env.example"))
+    if not examples:
+        print("    (skipped: no example env in __ctrl__/safe)")
+        return
+    defined = set()
+    for example in examples:
+        for line in example.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                defined.add(line.split("=", 1)[0].strip())
+
+    # `${VAR?msg}` and `${VAR:?msg}` are required; `${VAR:-default}` and `${VAR-default}` are not.
+    required: set[str] = set()
+    for name in ("compose.yml", "compose.traefik.yml", "compose.minio.yml"):
+        path = ROOT / name
+        if path.is_file():
+            required |= set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*):?\?", path.read_text(encoding="utf-8")))
+
+    missing = sorted(required - defined)
+    assert not missing, (
+        f"{', '.join(missing)} must be set for compose to render, and "
+        f"{examples[0].name} does not mention them"
+    )
+
+
 # ---- the stage machine ------------------------------------------------------------------------
 
 

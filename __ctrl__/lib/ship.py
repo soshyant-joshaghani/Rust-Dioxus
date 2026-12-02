@@ -199,13 +199,26 @@ docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}} {{{{.ID}}}} {{{{.Size}}
 """
 
 
-def local_env_file(server: dict[str, Any]) -> Path:
+def local_env_file(server: dict[str, Any], override: str | None = None) -> Path:
+    """The env the images are built with: the VM's own, from `__ctrl__/safe/`.
+
+    `override` is for building a kit that has no VM yet (`--build-only --env-file ...`): the build is
+    still worth proving, and the only thing the env decides is what a client bakes in.
+    """
+    if override:
+        path = Path(override).expanduser()
+        if not path.is_file():
+            raise ShipError(f"missing env file {path}")
+        return path
     env_rel = server.get("env_file")
     if not env_rel:
         raise ShipError("servers.json has no env_file for this server, and the build needs its DOMAIN")
     path = Path(expand_path(env_rel))
     if not path.is_file():
-        raise ShipError(f"missing env file {path}: the client would be built against the wrong API URL")
+        raise ShipError(
+            f"missing env file {path}: the client would be built against the wrong API URL. "
+            "Copy the .example beside it and fill it in, or pass --env-file to build without a VM."
+        )
     return path
 
 
