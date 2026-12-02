@@ -208,7 +208,12 @@ def cmd_update(args: argparse.Namespace) -> int:
     targets = resolve_targets(args.target)
 
     def worker(client, server):
-        return update_stack(client, server)
+        return update_stack(
+            client,
+            server,
+            stop_first=bool(getattr(args, "stop_first", False)),
+            timeout=int(getattr(args, "timeout", 7200)),
+        )
 
     return _dispatch(targets, worker, parallel=False)
 
@@ -413,6 +418,19 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--parallel", action="store_true", default=False)
         if name == "clone":
             sp.add_argument("--no-pull", action="store_true")
+        if name == "update":
+            sp.add_argument(
+                "--stop-first",
+                action="store_true",
+                help="stop the stack before building (the old order): the site is down for the whole "
+                "build, so use it only when the build needs the RAM the stack is holding",
+            )
+            sp.add_argument(
+                "--timeout",
+                type=int,
+                default=7200,
+                help="seconds to follow the build before giving up on it; the build itself is left running",
+            )
         sp.set_defaults(func=fn)
 
     sp = sub.add_parser(

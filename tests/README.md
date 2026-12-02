@@ -14,3 +14,14 @@ __ctrl__\rust-dioxus-ctrl.bat test contract
 | `contract/` | `python tests/contract/contract_test.py --base URL --local --jobs` | A running API against [CONTRACT.md](../../../../CONTRACT.md). |
 
 `test frontend` also runs `cargo check --target wasm32-unknown-unknown --features web`.
+
+## Deploy (`contract/test_deploy.py`)
+
+Covers the two deploy protocols without a VM, a network or Docker: the stage machine in
+`__ctrl__/remote/start-prod.sh` (run for real with a stubbed `docker`), and the names and remote paths
+`ship` works out for itself. It is the test that catches an `up` stage which untags the images `ship`
+just loaded, and a remote path whose `$HOME` would never expand.
+
+```bat
+python tests\contract	est_deploy.py
+```
