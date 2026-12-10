@@ -39,7 +39,7 @@ Route (Axum handler) → Service → Repository (trait, SQLx) → PostgreSQL
 | Repository | Queries and writes only |
 | Core | Config, database, cache, jobs, security, errors, docs pages |
 
-Errors are `AppError` in `backend/src/core/error.rs`. The response is always `{"detail": "..."}` with the status from [CONTRACT.md](../../../CONTRACT.md). Do not invent a second error envelope.
+Every response is `{code, data, meta}`. A handler returns its DTO and fails with `ApiError` (`backend/src/core/error.rs`); never build the envelope by hand or invent a second shape. See [docs/api-contract.md](docs/api-contract.md).
 
 ## Frontend (Dioxus)
 
@@ -54,10 +54,10 @@ Errors are `AppError` in `backend/src/core/error.rs`. The response is always `{"
 
 ## Data
 
-- PostgreSQL is the system of record. The schema is Fast's; new tables go in `backend/migrations/NNNN_name.sql` with `IF NOT EXISTS`.
+- PostgreSQL is the system of record. The schema is Fast's; new tables go in `backend/migrations/NNNN_name.sql` with `IF NOT EXISTS`. A file that has run on a server is not edited: the API refuses to start.
 - Redis cache helpers no-op when Redis is down. Do not cache auth.
-- Sample notes is the cache example: list and get write the cache, writes invalidate the owner prefix.
-- Jobs use the Redis list protocol in the contract. Do not add a second queue library.
+- Sample notes is the cache example: list and get write the cache, writes delete the affected keys by name.
+- Jobs use the Redis list protocol in the contract, and every task must be safe to run twice. Do not add a second queue library.
 
 ## What not to do
 

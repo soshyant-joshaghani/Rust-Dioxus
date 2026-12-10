@@ -2,7 +2,7 @@
 
 Product code goes in `apps/<name>/`. Platform code stays in `base/` and `system/`. The client mirrors this: `frontend/src/modules/apps/<name>/` and `frontend/src/modules/base/`.
 
-JSON fields are `snake_case`. HTTP paths stay under `/api/v1`. Errors are `{"detail": "..."}`. Database tables and columns are the ones in [CONTRACT.md](../../../../CONTRACT.md).
+JSON fields are `snake_case`. HTTP paths stay under `/api/v1`. Responses are [`{code, data, meta}`](api-contract.md). Database tables and columns are the ones in [CONTRACT.md](../../../../CONTRACT.md).
 
 Do not add a frontend `components/` folder. Dioxus UI lives in `frontend/src/modules/base` (primitives in `base/ui`) and `frontend/src/modules/apps`. Pages live in `frontend/src/routes`.
 

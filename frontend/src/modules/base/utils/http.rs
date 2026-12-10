@@ -7,7 +7,8 @@ use serde_json::Value;
 pub use reqwest::Method;
 
 use crate::config::api_url;
-use crate::modules::base::utils::api_error::{format_api_error, ApiError};
+use crate::modules::base::utils::api_error::ApiError;
+use crate::modules::base::utils::envelope::unwrap_envelope;
 
 fn client() -> reqwest::Client {
     reqwest::Client::new()
@@ -31,13 +32,16 @@ async fn check(res: reqwest::Response, fallback: &str) -> Result<reqwest::Respon
     }
     let status = res.status().as_u16();
     let body: Value = res.json().await.unwrap_or(Value::Null);
-    Err(ApiError::new(format_api_error(&body, &format!("{fallback} ({status})")), status))
+    Err(ApiError::from_body(&body, status, &format!("{fallback} ({status})")))
+}
+
+fn invalid_response(err: impl std::fmt::Display) -> ApiError {
+    ApiError::new(format!("Invalid response from the API: {err}"), 0)
 }
 
 async fn parse<T: DeserializeOwned>(res: reqwest::Response) -> Result<T, ApiError> {
-    res.json::<T>()
-        .await
-        .map_err(|err| ApiError::new(format!("Invalid response from the API: {err}"), 0))
+    let body: Value = res.json().await.map_err(invalid_response)?;
+    serde_json::from_value(unwrap_envelope(body)).map_err(invalid_response)
 }
 
 pub async fn get_json<T: DeserializeOwned>(token: Option<&str>, path: &str, fallback: &str) -> Result<T, ApiError> {

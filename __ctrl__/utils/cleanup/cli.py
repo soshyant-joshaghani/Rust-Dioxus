@@ -7,6 +7,7 @@ and caches, and whatever a `.gitignore` adds later. Tracked files are never touc
 neither is what you would lose for good:
 
 - secrets and local config: `.env`, `.env.local`, `.vscode/`, `letsencrypt/`
+- database dumps: `backups/`
 - signing keys: everything under `__ctrl__/safe/` and any `.jks`, `.keystore`, `.p12`, `.pfx`, `.pem` file
 - the control tool itself: `__ctrl__/.venv/` (its Python), `__ctrl__/.run/` (running servers)
 - the Claude app's own state: `.claude/` (session locks and settings)
@@ -34,6 +35,7 @@ KEEP_PATHS = (
     "__ctrl__/.run",
     ".vscode",
     "letsencrypt",
+    "backups",  # database dumps (compose.yml, service db-backup)
 )
 # Ignored, but never garbage, anywhere.
 KEEP_NAMES = {".env", ".env.local"}
@@ -143,7 +145,7 @@ def cmd_cleanup(args: argparse.Namespace) -> int:
         slash = "/" if p.is_dir() else ""
         print(f"  {_human(sizes[p]):>10}  {p.relative_to(PROJECT).as_posix()}{slash}")
     print(
-        f"  {_human(sum(sizes.values())):>10}  total ({len(paths)} ignored paths; kept: .env, .claude, .vscode, letsencrypt, __ctrl__/.venv, __ctrl__/.run)"
+        f"  {_human(sum(sizes.values())):>10}  total ({len(paths)} ignored paths; kept: .env, .claude, .vscode, letsencrypt, backups, __ctrl__/.venv, __ctrl__/.run)"
     )
     if args.dry_run:
         return 0

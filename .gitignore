@@ -6,6 +6,8 @@
 !.env.production
 .DS_Store
 letsencrypt/
+# Nightly database dumps (compose.yml, service db-backup).
+backups/
 __pycache__/
 *.pyc
 .venv/
