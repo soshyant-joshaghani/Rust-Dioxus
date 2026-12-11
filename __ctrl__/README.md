@@ -57,6 +57,7 @@ chmod +x rust-dioxus-ctrl.sh
 | Clients | `frontend list` · `frontend doctor` · `frontend setup <platform>` · `frontend run <platform>` · `frontend publish <platform>\|all` · `frontend clean <platform>\|all` |
 | App scaffold | `app create <name>` |
 | Tests | `test {all,backend,frontend,contract}` |
+| API contract | `api types` (writes `docs/frontend/api-endpoints.md`) · `api spec` |
 | Local prod smoke | `prod start\|stop\|reset\|backup-acme\|…` |
 | SSH / VM | `setup`, `pubkey`, `clone`, `env`, `start`, `stop`, `update`, `reset`, `backup-acme`, `connect`, … |
 

@@ -25,3 +25,5 @@ just loaded, and a remote path whose `$HOME` would never expand.
 ```bat
 python tests\contract	est_deploy.py
 ```
+
+`backend/hardening.rs` (client address, sign-in throttle, security stamp, readiness, error shapes, validation, specification) and `backend/db_policy.rs` (the migration drift rule) are the tests of the shared mechanisms in `backend/src/core`; see [docs/testing.md](../docs/testing.md).

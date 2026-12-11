@@ -20,3 +20,5 @@ frontend/dist/
 # Logs, locks and the saved image tar of the detached deploy jobs (`ship`, `update`).
 .ctrl-jobs/
 __ctrl__/.ctrl-jobs/
+# Written by `api types` (the OpenAPI document, an intermediate).
+__temp__/

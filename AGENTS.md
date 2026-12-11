@@ -14,7 +14,8 @@ Rust-Dioxus is a product-agnostic foundation in Rust end to end: Dioxus 0.7 clie
 | Where is business logic? | Service |
 | Where is database access? | Repository |
 | How does the UI call the API? | The feature's `api.rs`, through `modules/base/utils/http.rs` (reqwest). Base URL from `config::api_base_url()` |
-| How do migrations work? | SQL files in `backend/migrations`, applied when the API starts |
+| Where is the frontend's documentation? | [`docs/frontend/`](docs/frontend/README.md), and nowhere else. It is updated **in the same change** as any route, DTO, status or error code: see "Docs stay current" |
+| How do migrations work? | SQL files in `backend/migrations`, applied when the API starts. In development they are **edited in place**; a server refuses an edited file unless `DB_RESET_ON_MIGRATION_CHANGE` names its database ([docs/database.md](docs/database.md)) |
 | How are jobs added? | Enqueue from a service after the write succeeds; handle in the worker |
 | How to run it? | `__ctrl__\rust-dioxus-ctrl.bat backend run dev`, then `frontend run web` (or `frontend run desktop` for a native window) |
 
@@ -39,7 +40,9 @@ Route (Axum handler) → Service → Repository (trait, SQLx) → PostgreSQL
 | Repository | Queries and writes only |
 | Core | Config, database, cache, jobs, security, errors, docs pages |
 
-Every response is `{code, data, meta}`. A handler returns its DTO and fails with `ApiError` (`backend/src/core/error.rs`); never build the envelope by hand or invent a second shape. See [docs/api-contract.md](docs/api-contract.md).
+Every response is `{code, data, meta}`. A handler returns its DTO and fails with `ApiError` (`backend/src/core/error.rs`); never build the envelope by hand or invent a second shape. A business outcome a client branches on gets a code in that module's `codes.rs`, is added to `modules::business_codes()` and declared on the route (`post_with_errors(.., &[ErrorDoc::new(..)])`). See [docs/frontend/api-contract.md](docs/frontend/api-contract.md).
+
+Shared mechanisms live in `backend/src/core` and are used, not copied: `client_ip` (the caller's address from `TRUSTED_PROXY_HOPS`; never read `X-Forwarded-For` anywhere else), `ratelimit` (one Lua script, fails open), `security` (bcrypt, tokens with a security stamp), `validation` (e-mail and name checks), `health` (readiness), `cache::get_json` (a value that does not parse is a miss).
 
 ## Frontend (Dioxus)
 
@@ -54,7 +57,7 @@ Every response is `{code, data, meta}`. A handler returns its DTO and fails with
 
 ## Data
 
-- PostgreSQL is the system of record. The schema is Fast's; new tables go in `backend/migrations/NNNN_name.sql` with `IF NOT EXISTS`. A file that has run on a server is not edited: the API refuses to start.
+- PostgreSQL is the system of record. The schema is Fast's; new tables go in `backend/migrations/NNNN_name.sql` with `IF NOT EXISTS`. While the kit is in development a migration is edited in place; once a file has run on a server it is frozen and the API refuses to start over an edited one (`docs/database.md`).
 - Redis cache helpers no-op when Redis is down. Do not cache auth.
 - Sample notes is the cache example: list and get write the cache, writes delete the affected keys by name.
 - Jobs use the Redis list protocol in the contract, and every task must be safe to run twice. Do not add a second queue library.
@@ -66,10 +69,30 @@ Every response is `{code, data, meta}`. A handler returns its DTO and fails with
 - Do not put business rules in routes (backend) or in pages beyond calling `api.rs` (client).
 - Do not add a dependency without a reason. Every client dependency must build for wasm32, desktop, Android, and iOS.
 
+## Docs stay current
+
+Update the docs **in the same change** as the code, not afterwards. A task is not done while the docs describe an older stage.
+
+**[`docs/frontend/`](docs/frontend/README.md) is the frontend developer's documentation, and it is not optional.** A client developer reads only that folder, never a Rust file, so **every** change to the API surface updates it in the same commit: a route added, removed or renamed, a request or response struct changed, a status or an error code changed, a rule a client depends on changed. Two of its three files are generated (`__ctrl__ust-svelte-ctrl.bat api types` writes them in under a minute and needs no database), so a stale one is unfinished work, not a follow-up.
+
+| When you... | Update |
+|-------------|--------|
+| add or change a table or column | `backend/migrations` and [docs/database.md](docs/database.md) |
+| add or change a module, endpoint or rule | [docs/modules.md](docs/modules.md) (and [docs/architecture.md](docs/architecture.md) if the shape changed) |
+| **add, remove or rename a route** | run `__ctrl__ust-svelte-ctrl.bat api types` and commit [docs/frontend/api-endpoints.md](docs/frontend/api-endpoints.md) and `frontend/src/lib/api/schema.ts` |
+| add or change a request or response struct | the same: `api types`, commit the index, update the client's `api.rs` types |
+| add an error a client should branch on | a constant in that module's `codes.rs`, the list in `modules::business_codes()`, `post_with_errors(.., &[ErrorDoc::new(..)])` on the route, then `api types` |
+| change a status, an audience, a header, or an exception to the envelope | [docs/frontend/api-contract.md](docs/frontend/api-contract.md) by hand: nothing generates it |
+| add a setting or environment variable | `.env.example`, `compose.yml`, `backend/src/core/config.rs` and the doc that explains it |
+| add a worker task or change the queue | [docs/background-jobs.md](docs/background-jobs.md) |
+| finish, start or change a stage | [`__plans__/PROGRESS.md`](__plans__/PROGRESS.md) |
+
 ## Definition of done
 
 - Module files in the right places, on both sides
-- Migration if tables changed
+- Migration if tables changed, and `docs/database.md` updated with it
+- `docs/frontend/` matches the API as it now is (`api types` run and the generated file committed when any route or DTO moved)
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass in `backend/` (CI runs the same)
 - Auth on anything that is not public
 - Tests for behavior that can fail
 - `test all` green (backend tests, client tests, wasm32 check)

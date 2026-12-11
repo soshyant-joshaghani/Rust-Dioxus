@@ -15,7 +15,7 @@ rust-dioxus/
 
 Request flow: Route (Axum handler) → Service → Repository (trait, SQLx) → PostgreSQL. The backend crate is one library plus two binaries (`api`, `worker`), identical to Rust-Svelte's.
 
-The client never links the backend. Every client talks to the API over HTTP with the [wire contract](../../../../CONTRACT.md): `/api/v1`, `snake_case` JSON, [`{code, data, meta}` responses](api-contract.md), form login, JWT HS256. That keeps `frontend/` usable over any FoxG backend.
+The client never links the backend. Every client talks to the API over HTTP with the [wire contract](../../../../CONTRACT.md): `/api/v1`, `snake_case` JSON, [`{code, data, meta}` responses](frontend/api-contract.md), form login, JWT HS256. That keeps `frontend/` usable over any FoxG backend.
 
 ```text
 Dioxus client (web | desktop | android | ios)

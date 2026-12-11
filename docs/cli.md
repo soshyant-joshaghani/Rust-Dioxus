@@ -16,6 +16,8 @@ __ctrl__\rust-dioxus-ctrl.bat <command>
 | `frontend clean <platform>\|all` | Remove bundles (`all` also runs `cargo clean`) |
 | `test all` | Backend tests, client tests, wasm32 check |
 | `test contract` | Wire contract against a running API |
+| `api types` | Regenerate `docs/frontend/api-endpoints.md` from the routes (this kit's client is Rust: no TypeScript), no database needed |
+| `api spec [--out PATH]` | Only write the OpenAPI document |
 | `app create <name>` | Module stub on both sides and the client route |
 | `prod start` / `prod stop` | Production compose |
 | `logs` | Host and production logs |

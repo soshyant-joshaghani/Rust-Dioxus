@@ -14,3 +14,20 @@ __ctrl__\rust-dioxus-ctrl.bat test contract
 `test contract` runs `tests/contract/contract_test.py` against a running API (default `http://localhost:8000`).
 
 Native platforms are checked by building them: `frontend publish all` on each host OS.
+
+`hardening.rs` covers the shared mechanisms (client address, sign-in throttle, security stamp, readiness, error shapes, validation, the specification); `db_policy.rs` tests the migration drift rule, which needs no database.
+
+Two things only the tests can do, on purpose: `Settings::for_tests()` and a bcrypt cost below 10 exist only in test builds (the `test-support` feature, switched on by the self dev-dependency in `Cargo.toml`), never through an environment variable.
+
+What these tests cannot see: the Redis Lua script, the worker's `BLMOVE`, the Postgres migration runner and the wipe. Run the contract test (`test contract`) against a running stack for the Redis and Postgres paths.
+
+## Gates
+
+CI (`.gitlab-ci.yml`) and the definition of done in [AGENTS.md](../AGENTS.md) are the same four commands, from `backend/`:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo audit        # when installed
+```
